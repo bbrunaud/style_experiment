@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 
+const API_URL = import.meta.env.VITE_API_URL || "";
+
+
 function App() {
   const [message, setMessage] = useState("Loading...");
 
   useEffect(() => {
-    fetch("/api/health")
-      .then((response) => response.json())
-      .then((data) => setMessage(data.status))
-      .catch(() => setMessage("API connection failed"));
+    fetch(`${API_URL}/api/health`)
+        .then((response) => response.json())
+        .then((data) => console.log(data))
+        .catch(() => setMessage("API connection failed"));
   }, []);
 
   return (
