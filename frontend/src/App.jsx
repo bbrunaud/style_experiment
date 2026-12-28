@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Gallery from "./pages/Gallery";
 
 const API_URL = import.meta.env.VITE_API_URL || "";
 
@@ -22,6 +23,7 @@ function App() {
     <div>
       <h1>FastAPI + React</h1>
       <p>Backend status: {message}</p>
+      <Gallery />
     </div>
   );
 }

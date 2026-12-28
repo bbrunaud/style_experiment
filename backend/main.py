@@ -2,13 +2,20 @@ import uuid
 from dotenv import load_dotenv, find_dotenv
 load_dotenv(find_dotenv())
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import UploadFile, File, HTTPException
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 from database import engine
 from supabase_client import supabase
 
+from database import get_db
+from models import WardrobeItem
+
+DEMO_USER_ID = uuid.UUID(
+    "00000000-0000-0000-0000-000000000001"
+)
 
 app = FastAPI(title="My API")
 
@@ -40,8 +47,10 @@ def db_health():
     
 
 @app.post("/api/wardrobe")
-async def upload_wardrobe_item(file: UploadFile = File(...)):
-
+async def upload_wardrobe_item(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
     allowed_types = ["image/jpeg", "image/png", "image/webp"]
 
     if file.content_type not in allowed_types:
@@ -66,17 +75,17 @@ async def upload_wardrobe_item(file: UploadFile = File(...)):
             detail="Image must be smaller than 10 MB."
         )
 
-    # Generate a unique filename
     extension = {
         "image/jpeg": "jpg",
         "image/png": "png",
         "image/webp": "webp"
     }[file.content_type]
 
-    file_path = f"{uuid.uuid4()}.{extension}"
+    file_path = f"{DEMO_USER_ID}/{uuid.uuid4()}.{extension}"
 
     try:
-        result = supabase.storage.from_("style_exp_bucket").upload(
+        # 1. Upload image to Supabase Storage
+        supabase.storage.from_("style_exp_bucket").upload(
             path=file_path,
             file=contents,
             file_options={
@@ -85,19 +94,82 @@ async def upload_wardrobe_item(file: UploadFile = File(...)):
             }
         )
 
+        # 2. Create database record
+        item = WardrobeItem(
+            user_id=DEMO_USER_ID,
+            category="uncategorized",
+            image_path=file_path
+        )
+
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+
+        # 3. Return the saved record
         return {
-            "message": "Image uploaded successfully!",
-            "image_path": file_path
+            "id": str(item.id),
+            "user_id": str(item.user_id),
+            "image_path": item.image_path,
+            "category": item.category
         }
 
-    except Exception as e:
+    except Exception:
+        db.rollback()
+
+        # If the database operation failed, try to remove
+        # the image we already uploaded.
+        try:
+            supabase.storage.from_("style_exp_bucket").remove(
+                [file_path]
+            )
+        except Exception:
+            pass
+
         raise HTTPException(
             status_code=500,
-            detail=f"Storage upload failed: {str(e)}"
+            detail="Could not save wardrobe item."
         )
     
 
-@app.get("/api/wardrobe/image/{image_path}")
+@app.get("/api/wardrobe")
+async def get_wardrobe_items(
+    db: Session = Depends(get_db)
+):
+    try:
+        items = (
+            db.query(WardrobeItem)
+            .filter(WardrobeItem.user_id == DEMO_USER_ID)
+            .order_by(WardrobeItem.created_at.desc())
+            .all()
+        )
+
+        result = []
+
+        for item in items:
+            image_data = supabase.storage.from_("style_exp_bucket").create_signed_url(
+                path=item.image_path,
+                expires_in=3600
+            )
+
+            result.append({
+                "id": str(item.id),
+                "user_id": str(item.user_id),
+                "category": item.category,
+                "image_path": item.image_path,
+                "signed_url": image_data["signedURL"],
+                "created_at": item.created_at.isoformat()
+            })
+
+        return result
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not retrieve wardrobe items."
+        )
+    
+    
+@app.get("/api/wardrobe/image/{image_path:path  }")
 async def get_wardrobe_image_url(image_path: str):
 
     try:
