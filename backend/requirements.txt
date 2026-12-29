@@ -5,3 +5,5 @@ psycopg[binary]
 python-dotenv
 python-multipart
 supabase
+pydantic
+google-genai
