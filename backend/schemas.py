@@ -24,7 +24,14 @@ GARMENT_ROLE = (
     "Accessory"
 )
 
-GarmentRole = Literal[*GARMENT_ROLE]
+GarmentRole = Literal[
+    "Top",
+    "Layer",
+    "Bottom",
+    "Outerwear",
+    "Footwear",
+    "Accessory"
+]
 
 class ClothingAnalysis(BaseModel):
 
