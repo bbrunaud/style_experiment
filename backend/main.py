@@ -188,3 +188,37 @@ async def get_wardrobe_image_url(image_path: str):
             status_code=500,
             detail=f"Could not generate signed URL: {str(e)}"
         )
+    
+
+@app.delete("/api/wardrobe/{item_id}")
+def delete_wardrobe_item(item_id: uuid.UUID, db: Session = Depends(get_db)):
+
+    item = db.query(WardrobeItem).filter(
+        WardrobeItem.id == item_id,
+        WardrobeItem.user_id == DEMO_USER_ID
+    ).first()
+
+    if not item:
+        raise HTTPException(
+            status_code=404,
+            detail="Wardrobe item not found."
+        )
+
+    try:
+        # Delete image from Supabase Storage
+        supabase.storage.from_("style_exp_bucket").remove(
+            [item.image_path]
+        )
+
+        # Delete database record
+        db.delete(item)
+        db.commit()
+
+        return {"message": "Wardrobe item deleted successfully."}
+
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Could not delete wardrobe item: {str(e)}"
+        )

@@ -26,3 +26,16 @@ export async function getWardrobeItems() {
   
     return response.json();
   }
+
+  export async function deleteWardrobeItem(itemId) {
+    const response = await fetch(`${API_URL}/api/wardrobe/${itemId}`, {
+      method: "DELETE"
+    });
+  
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || "Could not delete wardrobe item.");
+    }
+  
+    return response.json();
+  }

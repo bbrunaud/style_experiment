@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import ImageUploader from "../components/ImageUploader";
-import { getWardrobeItems } from "../services/wardrobeService";
+import { getWardrobeItems, deleteWardrobeItem } from "../services/wardrobeService";
 
 function Gallery() {
   const [items, setItems] = useState([]);
@@ -28,6 +28,26 @@ function Gallery() {
 
   async function handleUploadComplete() {
     await loadItems();
+  }
+
+  async function handleDelete(itemId) {
+
+    if (!window.confirm("Delete this wardrobe item?")) {
+      return;
+    }
+
+    try {
+      setError("");
+
+      await deleteWardrobeItem(itemId);
+
+      setItems((currentItems) =>
+        currentItems.filter((item) => item.id !== itemId)
+      );
+
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   return (
@@ -66,6 +86,13 @@ function Gallery() {
                   borderRadius: "8px"
                 }}
               />
+
+              <button
+                onClick={() => handleDelete(item.id)}
+              >
+                Delete
+              </button>
+              
             </div>
           ))}
         </div>
